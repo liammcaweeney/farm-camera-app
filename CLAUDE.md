@@ -82,6 +82,8 @@ This was only possible because the home connection has a real routable IP (`193.
 
 > **2026-11-19:** New Tapo "Old Parlour" added as cam6 on `192.168.18.61` (PTZ container `tapo-ptz5`, Caddy `/tapo-ptz5*`).
 >
+> **2026-12-10:** NVR drifted again, `.85` → `.90` (still no reservation); cam1/cam2 froze from 2026-11-30 until repointed.
+>
 > **2026-11-17:** NVR drifted again, `.81` → `.85` (DHCP, no reservation); cam1/cam2 froze from 2026-10-30 20:30 until repointed. Reserve the NVR's IP on the router to stop this.
 >
 > **Status 2026-10-30:** all six cameras are live. The NVR moved onto the house LAN at `192.168.18.85` (DHCP; RTSP, DVRIP 34567 and web `/nvr/` all checked there), so cam1/cam2 and the Caddy `/nvr/` route now point at `.81`. The `192.168.1.46` address on `wlan0` is no longer needed for it. cam5 (Dry Cows) came back on `192.168.18.72`, its router reservation, with the `drycows` login. cam3 ("Left of the Lawnmower", formerly Old Parlour) is live on `192.168.18.80` with Camera Account `leftLawnmower`. `.env` camera vars are stale; the live credentials are in `mediamtx.yml` and `docker-compose.yml`.
@@ -104,8 +106,8 @@ To find devices on the old subnet, ARP-probe it from the Pi (sender IP `0.0.0.0`
 
 | Path | Source | Codec | PTZ container | Notes |
 |------|--------|-------|---------------|-------|
-| cam1 | rtsp://192.168.18.85 channel 1 | H265 | — | NVR, 1280x720 |
-| cam2 | rtsp://192.168.18.85 channel 2 | H265 | — | NVR, 1280x720 |
+| cam1 | rtsp://192.168.18.90 channel 1 | H265 | — | NVR, 1280x720 |
+| cam2 | rtsp://192.168.18.90 channel 2 | H265 | — | NVR, 1280x720 |
 | cam3 | rtsp://192.168.18.80/stream2 | H264 | `tapo-ptz` | Tapo C520WS "Left of the Lawnmower" (user `leftLawnmower`) — `www/tapo.html` |
 | cam4 | rtsp://192.168.18.59/stream2 | H264 | `tapo-ptz2` | Tapo "The Back" — user `theback` |
 | cam5 | rtsp://192.168.18.72/stream2 | H264 | `tapo-ptz4` | Tapo "Dry Cows" — user `drycows`, `www/cam5.html` |
@@ -138,8 +140,8 @@ To add a new camera:
 - oauth2-proxy handles Google OAuth
 - **`/api/wedding-rsvp` is unauthenticated.** It previously carried a `remote_ip 172.16.0.0/12` guard, which passed only because tunnelled traffic arrived from the Docker gateway. With traffic now arriving from real internet addresses that guard would 403 every request, so it was removed. The endpoint was already publicly reachable through the VPS, so this is parity — but it is an open POST endpoint with no rate limiting.
 - Any Google account allowed (`--email-domain=*`)
-- Logs at `/home/admin/rpi/logs/oauth2-proxy.log`
-- To list emails that have logged in: `grep -oE '[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}' /home/admin/rpi/logs/oauth2-proxy.log | sort -u`
+- Logs go to Docker (`docker logs rpi-oauth2-proxy-1`), capped at 5 × 20 MB and reset when the container is recreated. Do not bring back `--logging-filename`: the container runs as uid 65532 and could not rotate the file in an admin-owned directory, so at 100 MB (2026-11-27) it panicked on every request and the whole site returned 502 until 2026-12-10.
+- To list emails that have logged in: `sudo docker logs rpi-oauth2-proxy-1 2>&1 | grep -oE '[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}' | sort -u`
 - Cookie expires after 30 days (`--cookie-expire=720h`)
 
 ## Public Access (port forwarding)
